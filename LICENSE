@@ -1,0 +1,41 @@
+CLINIC FINDER - PROPRIETARY LICENSE
+Copyright (c) 2026 samis-coding. All rights reserved.
+
+1. No permission is given by default
+   This software, its source code and its documentation (the "Software") belong
+   to the copyright holder. Publishing it on GitHub does not make it open source.
+
+2. What you may do without asking
+   You may read the source code on GitHub. You may also use the features GitHub
+   gives every user of a public repository under GitHub's Terms of Service, such
+   as viewing it and forking it within GitHub. Those terms give you no other
+   rights in the Software.
+
+3. What you may not do without written permission
+   You may not:
+   a. run or use the Software, for yourself or for anyone else;
+   b. copy, download for use, change, translate or build on it;
+   c. publish, share, sell, rent, sublicense or host it;
+   d. use it, or any part of it, in another product or service;
+   e. use it to train or test machine learning models;
+   f. remove or change this notice.
+
+4. Asking for permission
+   Ask by opening an issue in this repository. Permission counts only when the
+   copyright holder gives it in writing. It covers only the person and the use
+   named in it, cannot be passed on, and can be withdrawn. If you are given
+   permission, you must also follow TERMS.md.
+
+5. If you break this license
+   Any permission you have ends at once. You must stop using the Software and
+   delete your copies.
+
+6. Parts made by others
+   Third-party components keep their own licenses. See THIRD-PARTY.md.
+
+7. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+   PURPOSE AND NONINFRINGEMENT. TO THE FULLEST EXTENT THE LAW ALLOWS, THE
+   COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY
+   ARISING FROM THE SOFTWARE OR ITS USE.
