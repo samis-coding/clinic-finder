@@ -1,0 +1,128 @@
+import { beforeEach, expect, test } from "bun:test";
+import { Engine, READ_AI, READ_LINKS, READ_MAPS, READ_PAGE, READ_PROFILE, T, deps } from "../src/engine.js";
+import { Known } from "../src/known.js";
+import { doubts, emailFit, primaryListing, setNever, siteFit } from "../src/fit.js";
+import { zipPoint } from "../src/place.js";
+Object.assign(T, { gap: 1, socialGap: 1, scroll: 1, again: 1 });
+const walnut = zipPoint("91789"), creek = { lat: 37.906, lng: -122.065 };
+
+let web, maps, links, ai, freeze, opened, state;
+class Fake {
+  at = {}; closed = [];
+  async start() {} async show() {}
+  async open(name, url) { this.at[name] = url; opened.push([name, url]); if (web[url]?.error) throw new Error(web[url].error); }
+  async closeTab(n) { this.closed.push(n); }
+  async eval(name, x) {
+    const url = this.at[name] ?? "";
+    if (x === "location.href") return url;
+    if (name === "google") { const f = freeze.find((f) => f.times > 0 && url.includes(f.on)); if (f) { f.times--; throw new Error("Runtime.evaluate timed out"); } }
+    if (x === READ_MAPS) return { cards: maps(url), height: 1, end: true };
+    if (x === READ_LINKS) return links(url).map((href) => ({ href, text: "" }));
+    if (x === READ_AI) return ai(url);
+    if (x === READ_PROFILE) return { url, title: "", ready: "complete", text: web[url]?.text ?? "" };
+    if (x === READ_PAGE) { const p = web[url]; return p ? { url, title: p.title ?? "", ready: "complete", html: p.html ?? p.text, text: p.text } : null; }
+  }
+}
+beforeEach(() => {
+  web = {}; maps = () => []; links = () => []; ai = () => []; freeze = []; opened = []; state = [];
+  deps.fetch = async (u) => /dns\.google/.test(u) ? Response.json({ Status: 0, Answer: [{ type: 15, data: "1 mx.test." }] }) : /arcgis/.test(u) ? Response.json({ features: state.map((attributes) => ({ attributes })) }) : new Response("", { status: 404 });
+});
+const site = (host, name, where, extra = "") => { web[`https://${host}/`] = { title: name, text: `${name} family medicine patient appointment ${where} info@${host} ${extra}` }; };
+async function run(form = {}, prep = () => {}) {
+  const logs = [], b = new Fake, e = new Engine({ browser: b, file: `/tmp/cf-${Math.random()}.json`, log: (m) => logs.push(m) });
+  prep(e);
+  await e.start({ niche: "primary care", city: "Walnut", state: "California", pages: "10", radius: 15, social: false, ...form });
+  return { e, b, logs, row: (h) => e.rows().find((r) => r.site === h) };
+}
+const pages = () => opened.filter(([n, u]) => n === "google" && u.includes("/search?") && u.includes("primary+care"));
+
+test("a page that freezes once does not cost any of the 10 pages", async () => {
+  links = (u) => [`https://a${new URL(u).searchParams.get("start") ?? 0}.com/`];
+  freeze = [{ on: "maps/search", times: 1 }, { on: "start=30", times: 2 }];
+  const { e, b } = await run();
+  expect(new Set(pages().map(([, u]) => u)).size).toBe(10);
+  expect(Object.keys(e.sites).length).toBe(10);
+  expect(e.skipped).toEqual([]); expect(b.closed).toContain("google");
+});
+test("a page that never opens is named, and the pages after it are still read", async () => {
+  links = (u) => [`https://a${new URL(u).searchParams.get("start") ?? 0}.com/`];
+  freeze = [{ on: "start=30", times: 99 }];
+  const { e } = await run();
+  expect(Object.keys(e.sites).length).toBe(9);
+  expect(e.skipped).toEqual(["Google page 4: primary care in Walnut, CA 91789"]);
+  expect(e.msg).toContain("Google page 4");
+});
+test("the ZIP code goes into every search", async () => { links = () => ["https://a.com/"]; await run({ pages: "1" }); expect(pages()[0][1]).toContain("Walnut%2C+CA+91789"); });
+test("Facebook waits until all Google searches are finished", async () => {
+  links = () => ["https://oak.com/"];
+  web["https://oak.com/"] = { title: "Oak Family Medicine", text: "Oak family medicine patient, Walnut, CA 91789", html: 'Oak family medicine, Walnut, CA 91789 <a href="https://www.facebook.com/oakclinic">f</a>' };
+  web["https://www.facebook.com/oakclinic"] = { text: "Oak clinic oakclinic@gmail.com" };
+  const { row } = await run({ social: true, niche: "primary care, family medicine" });
+  const first = opened.findIndex(([n]) => n === "social"), last = opened.findLastIndex(([, u]) => u.includes("start="));
+  expect(first).toBeGreaterThan(last);
+  expect(row("oak.com")).toMatchObject({ email: "oakclinic@gmail.com", list: "ready" });
+});
+test("near is ready, far is checked first, Northern California is removed", async () => {
+  links = () => ["https://near.com/", "https://far.com/", "https://north.com/", "https://lost.com/"];
+  site("near.com", "Near", "18800 Amar Rd, Walnut, CA 91789"); site("far.com", "Far", "Temecula, CA 92591"); site("north.com", "North", "Walnut Creek, CA 94598"); site("lost.com", "Lost", "");
+  const { row } = await run({ pages: "1" });
+  expect(row("near.com")).toMatchObject({ list: "ready", city: "Walnut", address: "18800 Amar Rd" });
+  expect(row("far.com").list).toBe("check"); expect(row("far.com").why).toMatch(/^\d+ miles away$/);
+  expect(row("north.com")).toMatchObject({ list: "removed", why: "Outside Southern California" });
+  expect(row("lost.com")).toMatchObject({ list: "check", why: "Location not found" });
+});
+test("a Google Maps card no longer lets a far clinic through", async () => {
+  maps = () => [{ name: "Creek Primary Care", category: "Medical clinic", phone: "(925) 555-0100", address: "1 Main St", site: "https://creek.com/", at: creek }];
+  site("creek.com", "Creek Primary Care", "");
+  expect((await run({ pages: "1" })).row("creek.com").list).toBe("removed");
+});
+test("the state list supplies a missing address", async () => {
+  links = () => ["https://elm.com/"]; site("elm.com", "Elm", "", '<a href="tel:6265550123">');
+  state = [{ ManagedCarePlan: "L.A. Care", TelephoneNumber: "6265550123", Address: "9 ELM ST", City: "WALNUT", Zip: "91789" }];
+  expect((await run({ pages: "1" })).row("elm.com")).toMatchObject({ list: "ready", medical: "Yes", city: "Walnut", address: "9 Elm St" });
+});
+const card = (name, phone) => ({ name, category: "Family practice physician", phone, address: "1 St", site: "", at: { lat: walnut.lat, lng: walnut.lng } });
+test("an email from Google's AI answer is ready only when a site of that clinic shows it", async () => {
+  maps = () => [card("Dr. Jordan Maple", "(626) 555-0111"), card("Dr. Casey Rowan", "(626) 555-0112")];
+  ai = (u) => /Maple/.test(u) ? ["drmaple@example-other-doctor.com"] : ["casey.rowan@outlook.com"];
+  links = (u) => /Rowan/.test(u) ? ["https://caseyrowan.care/"] : [];
+  web["https://caseyrowan.care/"] = { title: "Casey Rowan MD", text: "Casey Rowan MD internal medicine patient (626) 555-0112 Walnut, CA 91789 casey.rowan@outlook.com" };
+  const { e } = await run({ pages: "1" }), by = (m) => e.rows().find((r) => r.email === m);
+  expect(by("drmaple@example-other-doctor.com")).toMatchObject({ list: "check" }); expect(by("drmaple@example-other-doctor.com").why).toContain("AI answer");
+  expect(by("casey.rowan@outlook.com").list).toBe("ready");
+});
+test("clinics you have are set apart and not looked up again", async () => {
+  maps = () => [card("Oak Family Practice", "(626) 555-0101"), card("Pine Family Practice", "(626) 555-0102")];
+  links = () => ["https://mine.com/"]; site("mine.com", "Mine", "Walnut, CA 91789");
+  const { e, row } = await run({ pages: "1" }, (e) => { e.known = new Known({ emails: ["boss@mine.com"], phones: ["6265550101"] }); });
+  expect(row("mine.com").list).toBe("yours");
+  const looked = opened.filter(([, u]) => u.includes("email")).map(([, u]) => u).join(" ");
+  expect(looked).toContain("Pine"); expect(looked).not.toContain("Oak");
+});
+test("a website that does not open is tried again and says why", async () => {
+  links = () => ["https://gone.com/"]; web["https://gone.com/"] = { error: "net::ERR_NAME_NOT_RESOLVED" };
+  const { e } = await run({ pages: "1" });
+  expect(e.notOpened()).toEqual([expect.objectContaining({ site: "gone.com", why: "The website address no longer works" })]);
+});
+test("results, skipped pages and leads survive a restart", async () => {
+  links = () => ["https://near.com/"]; site("near.com", "Near", "Walnut, CA 91789");
+  const { e } = await run({ pages: "1" }, (e) => { e.known = new Known({ emails: ["a@b.com"] }); });
+  await Bun.sleep(30); const again = new Engine({ browser: new Fake, file: e.file });
+  expect(again.rows()).toEqual(e.rows()); expect(again.known.size).toBe(1);
+});
+test("filter", () => {
+  const fit = (name, category) => siteFit({ host: "x.com", name, maps: { name, category }, text: "patient appointment" });
+  expect(fit("Valley Perinatal Medical Group", "Medical clinic")).toBe("Not primary care");
+  expect(primaryListing({ name: "Valley Pain Care Center", category: "Medical clinic" })).toBe(false);
+  expect(fit("Cedar Primary Care and Acupuncture", "Medical clinic")).toBe("");
+  expect(fit("Pine Pediatrics", "Pediatric clinic")).toBe("Not primary care");
+  expect(siteFit({ host: "rowan.care", name: "Rowan MD", text: "internal medicine patient, San Gabriel, CA 91776" })).toBe("");
+  expect(doubts({ name: "X" }, { email: "medicalrecords@x.com", source: "Website", type: "Own domain" }, { miles: 1 })).toEqual(["Not a general inbox"]);
+});
+test("the never-show list", () => {
+  setNever(["# note", "Old Job Medical", "sam@web-builder.com", "x"]);
+  const s = { host: "a.com", name: "Old Job Medical Group", text: "primary care patient" };
+  expect(siteFit(s)).toBe("On your never-show list");
+  expect(emailFit("sam@web-builder.com", "a.com")).toBe("On your never-show list");
+  setNever([]); expect(siteFit(s)).toBe("");
+});

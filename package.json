@@ -1,10 +1,14 @@
 {
   "name": "clinic-finder",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "bun test",
     "build": "bun build src/main.js --compile --target=bun-windows-x64 --outfile \"out/Clinic Finder 5.5.exe\""
-  }
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
+  "license": "SEE LICENSE IN LICENSE"
 }
