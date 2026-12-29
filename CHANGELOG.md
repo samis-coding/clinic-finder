@@ -1,5 +1,13 @@
 # Changes
 
+## 5.5.1
+
+After the first live run:
+
+- A medical practice that never says "primary care" goes to Check first instead of Removed.
+- Clinics in your leads file are never removed by the filter.
+- Schools, job boards and sites with nothing to show they are a clinic no longer reach Check first.
+
 ## 5.5.0
 
 - A page that freezes is retried, and no longer cancels the rest of its search. Pages that still fail are named.

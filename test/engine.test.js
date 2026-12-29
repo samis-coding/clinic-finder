@@ -64,7 +64,7 @@ test("Facebook waits until all Google searches are finished", async () => {
 });
 test("near is ready, far is checked first, Northern California is removed", async () => {
   links = () => ["https://near.com/", "https://far.com/", "https://north.com/", "https://lost.com/"];
-  site("near.com", "Near", "18800 Amar Rd, Walnut, CA 91789"); site("far.com", "Far", "Temecula, CA 92591"); site("north.com", "North", "Walnut Creek, CA 94598"); site("lost.com", "Lost", "");
+  site("near.com", "Near", "18800 Amar Rd, Walnut, CA 91789"); site("far.com", "Far", "Temecula, CA 92591"); site("north.com", "North", "Walnut Creek, CA 94598"); site("lost.com", "Lost Family Medicine", "");
   const { row } = await run({ pages: "1" });
   expect(row("near.com")).toMatchObject({ list: "ready", city: "Walnut", address: "18800 Amar Rd" });
   expect(row("far.com").list).toBe("check"); expect(row("far.com").why).toMatch(/^\d+ miles away$/);
@@ -125,4 +125,19 @@ test("the never-show list", () => {
   expect(siteFit(s)).toBe("On your never-show list");
   expect(emailFit("sam@web-builder.com", "a.com")).toBe("On your never-show list");
   setNever([]); expect(siteFit(s)).toBe("");
+});
+test("a medical practice that never says primary care is checked, not removed", async () => {
+  links = () => ["https://valleyhealth.com/", "https://news.com/", "https://acad.com/"];
+  web["https://valleyhealth.com/"] = { title: "Valley Health", text: "Valley Health patients welcome, make an appointment. 9646 Garvey Ave, Walnut, CA 91789 info@valleyhealth.com" };
+  web["https://news.com/"] = { title: "Being Well", text: "family medicine news for patients info@news.com" };
+  web["https://acad.com/"] = { title: "Oak Technical Academy", text: "medical assistant family medicine doctor, Walnut, CA 91789 info@acad.com" };
+  const { row } = await run({ pages: "1" });
+  expect(row("valleyhealth.com")).toMatchObject({ list: "check", why: "Primary care not confirmed" });
+  expect(row("news.com")).toMatchObject({ list: "removed", why: "Not a clinic" });
+  expect(row("acad.com").list).toBe("removed");
+});
+test("the filter never removes a clinic from the leads file", async () => {
+  links = () => ["https://mine.com/"]; web["https://mine.com/"] = { title: "Mine Dental", text: "patients Walnut, CA 91789 info@mine.com" };
+  expect((await run({ pages: "1" }, (e) => { e.known = new Known({ emails: ["info@mine.com"] }); })).row("mine.com").list).toBe("yours");
+  expect((await run({ pages: "1" })).row("mine.com").list).toBe("removed");
 });

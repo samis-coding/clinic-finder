@@ -1,6 +1,6 @@
 import { writeFileSync, readFileSync, renameSync } from "fs";
 import { buildQuery, cleanHost, contactLinks, emailType, expandSearches, extractEmails, extractPhone, findSocial, isLoginWall, mapsUrl, needsPerson, rankEmails, readMx, searchUrl, siteName, socialEmail, socialLink, socialPages, toSite } from "./core.js";
-import { doubts, emailFit, phoneCodes, nameWords, namedAfter, primaryListing, sameClinic, siteFit, skipSite } from "./fit.js";
+import { doubts, emailFit, nothingToGoOn, phoneCodes, unsure, nameWords, namedAfter, primaryListing, sameClinic, siteFit, skipSite } from "./fit.js";
 import { Known } from "./known.js";
 import { findAddresses, locate, miles, parseCity } from "./place.js";
 
@@ -390,6 +390,7 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
     if (opened)
       s.why = "";
     s.fit = siteFit({ ...s, text });
+    s.unsure = !s.fit && unsure({ ...s, text });
     s.emails = await this.validate(rankEmails(found.keys(), s.host), s.host, (e) => ({ page: found.get(e), source: "Website" }));
     const useful = s.emails.some((e) => !e.fit);
     s.status = !s.fit && !useful && this.form.social && Object.keys(s.social ?? {}).length ? "social" : opened || s.blocked || s.retried ? opened ? "done" : "failed" : (s.retried = true, "waiting");
@@ -643,6 +644,11 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
         let fit = s.fit || e.fit, list = "removed", why = fit;
         if (!fit && !where.socal)
           fit = why = "Outside Southern California";
+        if (!fit && nothingToGoOn(s, where, !!plans))
+          fit = why = "Not a clinic";
+        // A clinic in the leads file was chosen by a person, so the filter does not overrule it.
+        if (s.fit && !e.fit && this.known.has({ email: e.email, host: s.host, phones }))
+          fit = "";
         if (!fit) {
           const d = doubts(s, e, where, { radius, confirmed: /AI overview/i.test(e.source) && this.confirmed(e.email, s) });
           why = d.join("; ");

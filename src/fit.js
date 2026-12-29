@@ -6,9 +6,9 @@ const cityName = (c) => parseCity(c)?.city ?? c;
 export const PRIMARY = /primary care|family (?:medicine|medical|practice|practi[ct]ioner|physician|doctor|health|clinic|care)|internal medicine|internist|general pract|geriatric|community health|medicina familiar/i;
 export const PLAIN = /^(?:medical (?:clinic|center|group|office)|doctor|clinic|medical centre|nurse practitioner|physician assistant)$/i;
 export const OTHER = /pa?ediatric|ob[\s/-]?gyn|gyna?ecolog|obstetric|women'?s (?:health|care|clinic|medical)|maternity|prenatal|perinatal|pediatra|children'?s (?:clinic|medical|health)|dent(?:al|ist)|orthodon|dermat|gastro|pulmon|cardio|heart (?:center|institute)|urgent care|emergency|surg(?:ery|ical|eon)|ortho(?:p|b)|podiat|foot (?:&|and) ankle|chiropract|acupunc|physical therap|rehab|recovery|post[\s-]?acute|hospice|home health|nursing|convalescent|assisted living|psych|counsel|behavioral|mental health|optomet|ophthal|eye (?:care|center|clinic)|vision|optical|allerg|neuro|nephro|kidney|dialysis|urolog|oncolog|cancer|rheumat|arthritis|endocrin|imaging|radiolog|laborator|pharmac|veterin|animal|\bpet\b|med ?spa|medspa|aesthetic|cosmetic|weight loss|\blice\b|speech|audiolog|hearing|hair|skin|sleep center|\bpain\b|naturopath|natural health|fertility|plastic|vein|wound/i;
-export const NEVER = /pa?ediatric (?:cardio|dent|therap|surg|urolog|neuro|gastro|ortho|eye|ophthal|speech|psych|allerg|derm)|\bdds\b|\bdmd\b|dent(?:al|ist)|orthodon|eye ?care|\bent\b|ear,? nose|counsel(?:or|ing)|marriage|holistic|therapy\b|convalescent|nursing (?:home|facility)|skilled nursing|(?:health ?care|care|wellness) (?:center|centre)\s*(?:\||-|$).{0,60}(?:skilled|nursing|rehab)|dexa|mobile physicians|perinatal|naturopath|health plan\b|clinic association|post[\s-]?acute|assisted living|hospice/i;
+export const NEVER = /pa?ediatric (?:cardio|dent|therap|surg|urolog|neuro|gastro|ortho|eye|ophthal|speech|psych|allerg|derm)|\bdds\b|\bdmd\b|dent(?:al|ist)|orthodon|eye ?care|\bent\b|ear,? nose|counsel(?:or|ing)|marriage|holistic|therapy\b|convalescent|nursing (?:home|facility)|skilled nursing|(?:health ?care|care|wellness) (?:center|centre)\s*(?:\||-|$).{0,60}(?:skilled|nursing|rehab)|dexa|mobile physicians|perinatal|academy|school|college|university|naturopath|health plan\b|clinic association|post[\s-]?acute|assisted living|hospice/i;
 export const SYSTEMS = /welbehealth|guide\.md|healingca\.org|prospectmedical|imperialhealth|ucihealth|uci\.edu|ochealthinfo|ochca|\bsarh\b|alhambrahospital|optum|networkofcare|davita|onemedical|corewell|stanfordhealth|medicalcenterhospital|emanatehealth|emanate health|kaiser|providence\.org|dignityhealth|commonspirit|cityofhope|city of hope|coh\.org|altamed|adventist|pihhealth|pih health|cedars|uclahealth|ucla health|keck|memorialcare|astrana|primehealthcare|prime healthcare|healthcarepartners|healthcare partners|regalmed|heritageprovider|lakesidecommunity|lakesidemed|pacificclinics|collegemedicalcenter|glendorahospital|ladowntownmc|molina|healthnet|health net|blueshield|anthem|lacare\.org|carbonhealth|onemedical|concentra|cvs\b|minuteclinic|walgreens|walmart|chla\.org|children'?s hospital|sutterhealth|scripps|sharp\.com|hoag|lluh|loma linda|pomona valley hospital|pvhmc|mypvhc|medical center hospital|agilonhealth|oakstreethealth|caremore|centerwell|villagemd|planned ?parenthood/i;
-export const DIRECTORY = /(?:^|\.)(?:weence|yahoo|practo|healthdataatlas|healthlynked|patientfusion|followmyhealth|worldorgs|electrodiagnostics|findhelp|bookingclinic|docspot|turquoise|cortico|unicallmed|tebra|medicarelist|npi\w*|provider\w*|carelistings|doctor|md|vitals|sharecare|usnews|doximity|ratemds|findatopdoc|solvhealth|everydayhealth|healthcare4ppl|healthcare6|freeclinics?|freeclinicdirectory|needymeds|clinicslist|primarycarelist|medifind|cylex|hotfrog|yellowbook|superpages|whitepages|loopnet|bizapedia|dandb|dnb|buzzfile|zoominfo|rocketreach|apollo|signalhire|lensa|salary|simplyhired|monster|careerbuilder|jooble|talent|care|caring|seniorly|aplaceformom|patch|sgvtribune|latimes|issuu|scribd|goodrx|zoomcare|sesamecare|opencare|topdoctors|castleconnolly|insiderpages|local|merchantcircle|bark|alignable|waze|here|2findlocal|locable|loc8nearme|wheree|countyoffice|opennpi|healthcarecomps|hipaaspace|ama-assn|workers-compensation-doctors|abfm|theabfm|aafp|acponline)\.(?:com|net|org|co|us|info|io|gov|me|health|com\.br)$/i;
+export const DIRECTORY = /^(?:jobs|careers)\.|(?:^|\.)(?:practicelink|weence|yahoo|practo|healthdataatlas|healthlynked|patientfusion|followmyhealth|worldorgs|electrodiagnostics|findhelp|bookingclinic|docspot|turquoise|cortico|unicallmed|tebra|medicarelist|npi\w*|provider\w*|carelistings|doctor|md|vitals|sharecare|usnews|doximity|ratemds|findatopdoc|solvhealth|everydayhealth|healthcare4ppl|healthcare6|freeclinics?|freeclinicdirectory|needymeds|clinicslist|primarycarelist|medifind|cylex|hotfrog|yellowbook|superpages|whitepages|loopnet|bizapedia|dandb|dnb|buzzfile|zoominfo|rocketreach|apollo|signalhire|lensa|salary|simplyhired|monster|careerbuilder|jooble|talent|care|caring|seniorly|aplaceformom|patch|sgvtribune|latimes|issuu|scribd|goodrx|zoomcare|sesamecare|opencare|topdoctors|castleconnolly|insiderpages|local|merchantcircle|bark|alignable|waze|here|2findlocal|locable|loc8nearme|wheree|countyoffice|opennpi|healthcarecomps|hipaaspace|ama-assn|workers-compensation-doctors|abfm|theabfm|aafp|acponline)\.(?:com|net|org|co|us|info|io|gov|me|health|com\.br)$/i;
 export const NOT_THEIRS = /(?:web|design|media|market|digital|agency|studio|host|seo\b|font|type(?:design|face)|software|support\.|creative|branding|practicefusion|trilogyir|patientfusion|electrodiagnostics|healthdataatlas|eclinicalworks|athena|patientpop|tebra|kareo|weebly|appliedga|tebra|experity|cortico|branchly|mahbal|ensignservices|solutionreach|officite|prosites|imatrix|doctible|yandex|impallari|privacyshield|trustarc|jamsadr|onetrust|hhs|adasitecompliance|userway|accessibe|audioeye)/i;
 export const DESIGNER = /^impallari/i;
 export const CASH = /(?:do(?:es)? not|don['\u2019]?t|no longer|not) (?:accept|take|bill|work with) (?:any )?(?:health |medical )?insurance|insurance[\s-]free|direct primary care|membership[\s-]based|monthly membership|concierge/i;
@@ -31,8 +31,17 @@ export const primaryListing = (m) => {
   const t = `${m.name} ${m.category}`;
   return !skipSite("", t) && (PRIMARY.test(t) || PLAIN.test(m.category) && !OTHER.test(t));
 };
+const isPrimary = (s, label) => PRIMARY.test(label) || PRIMARY.test(s.text ?? "") || PLAIN.test(s.maps?.category ?? "");
+const MEDICAL_NAME = /\b(?:medical|clinic|clinics|health|healthcare|doctors?|physicians?|m\.?d\.?|d\.?o\.?)\b/i;
+const looksMedical = (label, text) => MEDICAL_NAME.test(label) && /\bpatients?\b|appointment/i.test(text);
+/** A medical practice that never says what kind it is. A person should decide. */
+export function unsure(s) {
+  const label = labelOf(s);
+  return !isPrimary(s, label) && looksMedical(label, s.text ?? "");
+}
+const labelOf = (s) => `${s.maps?.name ?? ""} ${s.maps?.category ?? ""} ${s.name ?? ""} ${s.title ?? ""} ${s.host.replace(/[.-]/g, " ")}`;
 export function siteFit(s) {
-  const label = `${s.maps?.name ?? ""} ${s.maps?.category ?? ""} ${s.name ?? ""} ${s.title ?? ""} ${s.host.replace(/[.-]/g, " ")}`;
+  const label = labelOf(s);
   const skip = skipSite(s.host, `${s.maps?.name ?? ""} ${s.name ?? ""}`);
   if (skip)
     return skip;
@@ -41,7 +50,7 @@ export function siteFit(s) {
     return "Urgent care";
   if (NEVER.test(label) || !PRIMARY.test(label) && OTHER.test(label))
     return "Not primary care";
-  if (!PRIMARY.test(label) && !PRIMARY.test(text) && !PLAIN.test(s.maps?.category ?? ""))
+  if (!isPrimary(s, label) && !looksMedical(label, text))
     return "Not primary care";
   if (!s.maps && !/patient|appointment|clinic|doctor|physician|cita/i.test(`${label} ${text}`))
     return "Not a clinic";
@@ -86,6 +95,8 @@ export const namedAfter = (host, name, city) => {
 };
 
 /** Area codes written on a page, for clinics whose address cannot be read. */
+/** Without an address, a phone match or a medical name there is nothing to say a site is a clinic at all. */
+export const nothingToGoOn = (s, where, listed) => where.miles === null && !s.maps && !listed && !MEDICAL_NAME.test(`${s.name} ${s.title ?? ""}`) && !/\b(?:medicine|practice|care)\b/i.test(`${s.name} ${s.title ?? ""}`) && !PRIMARY.test(labelOf(s));
 export const phoneCodes = (text) => [...new Set((String(text ?? "").match(/\(?\b\d{3}\)?[\s.-]{0,3}\d{3}[\s.-]\d{4}\b/g) ?? []).map((x) => x.replace(/\D/g, "").slice(0, 3)))].slice(0, 30);
 
 const WRONG_INBOX = /^(?:.*(?:medical-?records|healthinformation)|contribut|donat|giving|events?$|volunteer|member-?services|recovery|billing|compliance|claims|fax|.*fax$)/;
@@ -93,6 +104,8 @@ const WRONG_INBOX = /^(?:.*(?:medical-?records|healthinformation)|contribut|dona
 /** Doubts that a person should settle. Nothing here is thrown away. */
 export function doubts(s, e, where, { radius = 15, confirmed = false } = {}) {
   const out = [];
+  if (s.unsure)
+    out.push("Primary care not confirmed");
   if (/AI overview/i.test(e.source) && e.type !== "Own domain" && !confirmed)
     out.push("Email from Google's AI answer, not confirmed");
   if (where.miles === null)
