@@ -4,7 +4,7 @@ import { doubts, emailFit, nothingToGoOn, phoneCodes, unsure, nameWords, namedAf
 import { Known } from "./known.js";
 import { findAddresses, locate, miles, parseCity } from "./place.js";
 
-export const T = { parallel: 4, gap: 3000, socialGap: 4000, socialMax: 40, lookupMax: 25, page: 14000, scroll: 1200, person: 15 * 60000, again: 4000, tries: 3 };
+export const T = { parallel: 4, gap: 3000, socialGap: 4000, socialMax: 40, lookupMax: 25, lookupDry: 25, page: 14000, scroll: 1200, person: 15 * 60000, again: 4000, tries: 3 };
 export const deps = { fetch: (u, o) => fetch(u, o) };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -241,8 +241,15 @@ export class Engine {
       return s && (s.emails.length || s.fit);
     };
     const todo = Object.values(this.listings).filter((l) => cities.has(l.city) && !l.tried && primaryListing(l) && !got(l) && this.near(l) && !this.known.has({ host: l.site, phones: [tail(l.phone)] })).slice(0, T.lookupMax * cities.size);
+    let dry = 0;
     for (const [i, l] of todo.entries()) {
       this.check(me);
+      if (dry >= T.lookupDry) {
+        this.log(`The by-name step ended early: ${dry} clinics in a row brought nothing new.`);
+        break;
+      }
+      const before = Object.keys(this.sites).length;
+      dry++;
       this.say(`Looking up clinics without an email, ${i + 1} of ${todo.length}: ${l.name}`);
       try {
         await this.google(searchUrl(`${l.name} ${l.city} CA email`, 0, "California"), me);
@@ -265,6 +272,9 @@ export class Engine {
           }
         }
         await this.aiEmails(l, words, me);
+        if (Object.keys(this.sites).length > before)
+          dry = 0;
+        this.log(`lookup ${l.name}: ${links.length} links, ${fits.length} match the name, ${Object.keys(this.sites).length - before} new websites`);
       } catch (e) {
         if (e instanceof Stop || /confirmation/.test(e.message))
           throw e;
@@ -314,7 +324,7 @@ export class Engine {
       return null;
     }
     const html = (await r.text()).slice(0, 3000000);
-    return { url: r.url || url, html, title: "", text: html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^<>]*>/g, " ") };
+    return { url: r.url || url, html, title: (html.match(/<title[^>]*>([^<]{0,200})/i)?.[1] ?? "").trim(), text: html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^<>]*>/g, " ") };
   }
   async checkSite(s, lane, me) {
     const found = new Map, seen = new Set;
@@ -348,7 +358,12 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
           found.set(e, p.url);
       return p;
     };
-    const real = (u) => this.tab(lane, u, me), quick = (u) => this.plain(u);
+    // Chrome can refuse websites that are still on http. Their public page is then read without Chrome.
+    const real = (u) => this.tab(lane, u, me).catch((e) => {
+      if (/BLOCKED_BY_CLIENT/.test(e.message) && u.startsWith("http:"))
+        return this.plain(u);
+      throw e;
+    }), quick = (u) => this.plain(u);
     const root = new URL("/", s.url).href;
     const home = await visit(root, real) ?? (s.blocked ? null : await visit(s.url, real));
     if (home) {
@@ -660,7 +675,11 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
     out.sort((a, b) => rank[a.list] - rank[b.list] || (b.medical === "Yes") - (a.medical === "Yes") || String(a.clinic).localeCompare(String(b.clinic)));
     // One line per email. A clinic already in the leads file is never shown as new because of a second website.
     const yours = new Set(out.filter((r) => r.list === "yours").map((r) => r.email)), used = new Set;
-    return out.filter((r) => !(yours.has(r.email) && r.list !== "yours") && !used.has(r.email) && used.add(r.email));
+    const lines = out.filter((r) => !(yours.has(r.email) && r.list !== "yours") && !used.has(r.email) && used.add(r.email)), shown = {};
+    for (const r of lines)
+      if ((r.list === "ready" || r.list === "check") && (shown[r.site] = (shown[r.site] ?? 0) + 1) > 3)
+        r.list = "removed", r.fit = r.why = "More than 3 emails for this clinic";
+    return lines;
   }
   notOpened() {
     return this.with("failed").map((s) => ({ site: s.host, clinic: s.name, website: s.url, cities: s.cities.join("; "), why: s.why || "Could not be opened" }));

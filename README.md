@@ -6,7 +6,7 @@
 
 A Windows app that searches Google in your own Chrome, visits each clinic's website, and hands you a sorted list of emails for primary care clinics in Southern California.
 
-`Version 5.5.1` · `Windows` · `Southern California` · `All rights reserved`
+`Version 5.5.2` · `Windows` · `Southern California` · `All rights reserved`
 
 [I just want to use it](#-for-everyone) · [I write code](#-for-developers) · [License](LICENSE) · [Terms](TERMS.md) · [Privacy](PRIVACY.md)
 
@@ -63,7 +63,7 @@ chrome://inspect/#remote-debugging
 
 **2. Open the app**
 
-Double-click **Clinic Finder 5.5.1**. Keep the black window open while it works. If Windows warns you, check the file came from the owner before you run it.
+Double-click **Clinic Finder 5.5.2**. Keep the black window open while it works. If Windows warns you, check the file came from the owner before you run it.
 
 **3. Load your leads file** *(optional)*
 
@@ -99,7 +99,7 @@ Plain JavaScript on [Bun](https://bun.sh), with one dependency. It drives Chrome
 ```bash
 bun install
 bun test
-bun run build     # out/Clinic Finder 5.5.1.exe
+bun run build     # out/Clinic Finder 5.5.2.exe
 ```
 
 | File | Does |

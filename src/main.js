@@ -8,7 +8,7 @@ import { parseCity } from "./place.js";
 import { Browser, findBrowser } from "./browser.js";
 import ui_default from "./ui.html" with { type: "text" };
 
-var VERSION = "5.5.1";
+var VERSION = "5.5.2";
 var HEAD = ["Clinic", "Email", "City", "Address", "Miles away", "City searched", "On Medi-Cal list", "Plans on that list", "Website", "Facebook or Instagram", "Type", "Email source", "Email type", "Found on", "Searched for"];
 var line = (r) => [r.clinic, r.email, r.city, r.address, r.miles, r.cities, r.medical, r.plans, r.website, r.social, r.kind, r.source, r.type, r.page, r.niche];
 async function boot({ dir, port = 47855, browser: given, openWindow = true } = {}) {

@@ -1,5 +1,14 @@
 # Changes
 
+## 5.5.2
+
+After a run over four cities (120 Google pages, 410 websites):
+
+- Old websites that are still on http, which Chrome refuses to open, are now read directly.
+- Doctor networks (IPAs), specialists listed as internists, fax inboxes and property companies are left out.
+- One clinic shows its 3 best emails instead of filling the list.
+- The by-name step ends after 25 clinics in a row bring nothing, and the log says what each lookup found.
+
 ## 5.5.1
 
 After the first live run:

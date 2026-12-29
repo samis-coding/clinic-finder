@@ -141,3 +141,36 @@ test("the filter never removes a clinic from the leads file", async () => {
   expect((await run({ pages: "1" }, (e) => { e.known = new Known({ emails: ["info@mine.com"] }); })).row("mine.com").list).toBe("yours");
   expect((await run({ pages: "1" })).row("mine.com").list).toBe("removed");
 });
+test("an old http website that Chrome refuses is read directly", async () => {
+  links = () => ["http://www.oldclinic.com/"];
+  web["http://www.oldclinic.com/"] = { error: "net::ERR_BLOCKED_BY_CLIENT" };
+  const before = deps.fetch;
+  deps.fetch = async (u, o) => String(u) === "http://www.oldclinic.com/" ? new Response("<title>Old Clinic</title><p>family medicine patient appointment 1 A St, Walnut, CA 91789 info@oldclinic.com</p>", { headers: { "content-type": "text/html" } }) : before(u, o);
+  const { row, e } = await run({ pages: "1" });
+  expect(row("oldclinic.com")).toMatchObject({ list: "ready", email: "info@oldclinic.com", clinic: "Old Clinic" });
+  expect(e.notOpened()).toEqual([]);
+});
+test("a doctor network, a specialist and a fax inbox are not leads", () => {
+  const fit = (host, name, category = "Medical clinic") => siteFit({ host, name, maps: { name, category }, text: "family medicine patient appointment" });
+  expect(fit("oakcareipa.com", "Oak Care")).toBe("Doctor network (IPA)");
+  expect(fit("oak.com", "Oak Doctors IPA")).toBe("Doctor network (IPA)");
+  expect(fit("hillpulmonary.com", "Sam Oak", "Internist")).toBe("Not primary care");
+  expect(fit("oak.com", "Center For Digestive Healing", "Internist")).toBe("Not primary care");
+  expect(fit("oak.com", "Sam Oak MD", "Internist")).toBe("");
+  for (const e of ["fax@oak.org", "optofax@oak.org", "oakproperties@gmail.com"]) expect(emailFit(e, "oak.org")).toBe("Not a contact address");
+  expect(emailFit("info@oak.org", "oak.org")).toBe("");
+});
+test("one clinic cannot fill the list: its 3 best emails are shown", async () => {
+  links = () => ["https://many.com/"];
+  site("many.com", "Many", "1 A St, Walnut, CA 91789", "anna@many.com ben@many.com carl@many.com dora@many.com");
+  const { e } = await run({ pages: "1" }), r = e.rows().filter((x) => x.site === "many.com");
+  expect(r.filter((x) => x.list === "ready").length).toBe(3);
+  expect(r.find((x) => x.email === "info@many.com").list).toBe("ready");
+  expect(r.filter((x) => x.why === "More than 3 emails for this clinic").length).toBe(2);
+});
+test("the by-name step gives up after 25 clinics in a row bring nothing", async () => {
+  maps = () => Array.from({ length: 40 }, (_, i) => ({ name: `Oakname${i} Family Medicine`, at: walnut, category: "Medical clinic", address: "1 A St", phone: `(909) 555-${1000 + i}`, site: "" }));
+  const { logs } = await run({ pages: "1", city: "Walnut, Diamond Bar" });
+  expect(logs.filter((l) => /Looking up/.test(l)).length).toBe(25);
+  expect(logs.some((l) => /by-name step ended early/i.test(l))).toBe(true);
+});
