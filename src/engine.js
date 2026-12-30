@@ -413,7 +413,7 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
         await visit(links[0], real);
       }
     }
-    if (s.verify && opened && !(sameClinic(text, s.maps, s.cities[0]) && namedAfter(s.host, s.maps.name, s.cities[0]))) {
+    if (s.verify && s.maps && opened && !(sameClinic(text, s.maps, s.cities[0]) && namedAfter(s.host, s.maps.name, s.cities[0]))) {
       s.maps = null;
       s.name = home ? siteName(home.html, s.host) : s.host;
     }
@@ -478,7 +478,7 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
           if (own)
             s.addresses = findAddresses(p.text);
           if (own)
-            s.fit = s.verify && !sameClinic(p.text, s.maps, s.cities[0]) ? "A different business" : siteFit({ ...s, social: { own: true }, title: p.title, text: p.text });
+            s.fit = s.verify && s.maps && !sameClinic(p.text, s.maps, s.cities[0]) ? "A different business" : siteFit({ ...s, social: { own: true }, title: p.title, text: p.text });
           if (e)
             s.emails = [...await this.validate([e], s.host, () => ({ page: pageUrl, source: network })), ...s.emails];
         }

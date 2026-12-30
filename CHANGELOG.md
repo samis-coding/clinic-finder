@@ -1,5 +1,10 @@
 # Changes
 
+## 5.6.1
+
+- Fixed: a saved website that was first found by name could not be opened again.
+- Old http websites that failed in earlier runs get another try.
+
 ## 5.6
 
 - A clinic with several services in its page title ("Primary, Dental & Women's Care") is no longer removed.

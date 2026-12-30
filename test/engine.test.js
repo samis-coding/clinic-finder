@@ -215,3 +215,17 @@ test("without a phone match the Medi-Cal list is checked by street and name toge
   expect(row("elmcare.com").medical).toBe("Not found");
   expect(e.sites["drsamoak.com"].plans).toBe("SCAN Health Plan");
 });
+test("a saved website found by name can be opened again, and old http websites get another try", async () => {
+  const f = `/tmp/cf-again-${Math.random()}.json`, base = { cities: ["Walnut"], niche: "primary care", emails: [] };
+  writeFileSync(f, JSON.stringify({ sites: {
+    "oakhealth.com": { ...base, host: "oakhealth.com", url: "https://oakhealth.com/", name: "Oak Valley Health", title: "Oak Valley Health", verify: true, maps: null, status: "done", fit: "Not primary care", emails: [{ email: "info@oakhealth.com", type: "Own domain", fit: "" }] },
+    "elmmed.com": { ...base, host: "elmmed.com", url: "http://elmmed.com/", name: "Elm Medicine", status: "failed", why: "Could not be opened (net::ERR_BLOCKED_BY_CLIENT)" },
+  } }));
+  site("oakhealth.com", "Oak Valley Health", "1 A St, Walnut, CA 91789");
+  web["http://elmmed.com/"] = { title: "Elm Medicine", text: "Elm family medicine patient appointment 2 B St, Walnut, CA 91789 info@elmmed.com" };
+  const e = new Engine({ browser: new Fake, file: f });
+  expect(e.sites["elmmed.com"].status).toBe("waiting");
+  await e.start({ niche: "primary care", city: "Walnut", state: "California", pages: "1", radius: 15, social: false });
+  expect(e.sites["oakhealth.com"]).toMatchObject({ status: "done", fit: "" });
+  expect(e.rows().find((r) => r.site === "elmmed.com")).toMatchObject({ email: "info@elmmed.com", list: "ready" });
+});

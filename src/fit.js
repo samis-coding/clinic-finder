@@ -49,6 +49,9 @@ const ENOUGH = "family medicine . patient . appointment . clinic";
 const JUDGED = /^(?:Not primary care|Urgent care|Not a clinic|Doctor network \(IPA\)|Big health system or plan|Directory or job site)$/;
 /** Judges a saved site by today's rules. */
 export function refit(s) {
+  // Before 5.5.2 Chrome's refusal of http websites was final.
+  if (s.status === "failed" && /BLOCKED_BY_CLIENT/.test(s.why ?? "") && s.url?.startsWith("http:"))
+    return void Object.assign(s, { status: "waiting", retried: false });
   if (s.status !== "done" || s.fit && !JUDGED.test(s.fit) && !(s.words && /^Cash/.test(s.fit)))
     return;
   const fit = siteFit({ ...s, text: s.words ?? ENOUGH });
