@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { beforeEach, expect, test } from "bun:test";
 import { Engine, READ_AI, READ_LINKS, READ_MAPS, READ_PAGE, READ_PROFILE, T, deps } from "../src/engine.js";
 import { Known } from "../src/known.js";
@@ -173,4 +174,44 @@ test("the by-name step gives up after 25 clinics in a row bring nothing", async 
   const { logs } = await run({ pages: "1", city: "Walnut, Diamond Bar" });
   expect(logs.filter((l) => /Looking up/.test(l)).length).toBe(25);
   expect(logs.some((l) => /by-name step ended early/i.test(l))).toBe(true);
+});
+test("other services in a title do not remove a primary care clinic, and a pediatric group is removed", () => {
+  const fit = (name, title, category = "Medical clinic", host = "oak.org") => siteFit({ host, name, title, maps: { name, category }, text: "patient appointment clinic" });
+  expect(fit("Oak Community Health Centers", "Oak Community Health Centers | Primary, Dental & Women's Care")).toBe("");
+  expect(fit("Oak Family Medicine", "Oak Family Medicine | Counseling, Eye Care")).toBe("");
+  expect(fit("Oak Family Dental", "Family Dentist in Walnut", "Dentist")).toBe("Not primary care");
+  expect(fit("Oak Family Health Dentistry", "Oak")).toBe("Not primary care");
+  expect(fit("Sam Oak MD", "Walnut Pediatric Group", "Family practice physician", "walnutpediatricgroup.com")).toBe("Not primary care");
+  expect(fit("Oak Pediatrics & Family Clinic", "Oak")).toBe("");
+  expect(fit("Oak Medical Center Pediatrics - Medicine", "Oak Medical Center")).toBe("");
+  expect(fit("Oak Urgent Care", "Oak | Family Practice & Urgent Care", "")).toBe("");
+  expect(fit("Oak Urgent Care", "Oak", "Urgent care center")).toBe("Urgent care");
+});
+test("saved results are judged again by new rules, and opened again only when the page is needed", () => {
+  const f = `/tmp/cf-refit-${Math.random()}.json`, base = { status: "done", cities: ["Walnut"], niche: "primary care", emails: [{ email: "a@b.com", type: "Own domain", fit: "" }] };
+  const sites = {
+    lost: { ...base, host: "lost.org", url: "https://lost.org/", name: "Oak Community Health Centers", title: "Primary, Dental & Women's Care", fit: "Not primary care" },
+    kids: { ...base, host: "kids.com", url: "https://kids.com/", name: "Walnut Pediatric Group", maps: { name: "Sam Oak MD", category: "Family practice physician" }, fit: "" },
+    cash: { ...base, host: "cash.com", url: "https://cash.com/", name: "Oak Family Medicine", fit: "Cash or membership only" },
+    other: { ...base, host: "other.com", url: "https://other.com/", name: "Oak Family Medicine", fit: "A different business" },
+    homes: { ...base, host: "homes.com", url: "https://homes.com/", name: "Homes for sale", fit: "Not primary care" },
+    seen: { ...base, host: "seen.com", url: "https://seen.com/", name: "Oak Family Medicine", fit: "Not primary care", words: "family medicine patient clinic" },
+  };
+  writeFileSync(f, JSON.stringify({ sites }));
+  const e = new Engine({ browser: new Fake, file: f });
+  expect(e.sites.lost.status).toBe("waiting"); expect(e.sites.kids.fit).toBe("Not primary care");
+  expect(e.sites.cash).toMatchObject({ fit: "Cash or membership only", status: "done" });
+  expect(e.sites.homes.status).toBe("done");
+  expect(e.sites.other.fit).toBe("A different business");
+  expect(e.sites.seen).toMatchObject({ fit: "", status: "done" });
+});
+test("without a phone match the Medi-Cal list is checked by street and name together", async () => {
+  links = () => ["https://drsamoak.com/", "https://elmcare.com/"];
+  site("drsamoak.com", "Dr Sam Oak", "223 N Garfield Ave Ste 202, Monterey Park, CA 91754"); site("elmcare.com", "Elm Internal Medicine", "223 N Garfield Ave Ste 305, Monterey Park, CA 91754");
+  const rec = (FirstName, LastName, Address2) => ({ ManagedCarePlan: "SCAN Health Plan", FacilityName: `${FirstName} ${LastName}`, FirstName, LastName, Address: "223 N GARFIELD AVE", Address2, Zip: "917541700", TelephoneNumber: "9495550100" });
+  state = [rec("SAM", "OAK", "STE 202"), rec("LI", "WANG", "STE 305"), rec("JO", "OAK", "STE 900")];
+  const { row, e } = await run({ pages: "1", city: "Monterey Park" });
+  expect(row("drsamoak.com")).toMatchObject({ medical: "Yes", plans: "SCAN Health Plan" });
+  expect(row("elmcare.com").medical).toBe("Not found");
+  expect(e.sites["drsamoak.com"].plans).toBe("SCAN Health Plan");
 });

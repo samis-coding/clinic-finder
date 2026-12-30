@@ -1,5 +1,14 @@
 # Changes
 
+## 5.6
+
+- A clinic with several services in its page title ("Primary, Dental & Women's Care") is no longer removed.
+- Pediatric groups are removed even when Google Maps calls the doctor a family physician.
+- Saved results are judged again by the current rules when the app starts. A website is opened again only when its page is needed for that.
+- When no phone number matches, the Medi-Cal list is checked by street and name together.
+
+Results stay in the *Clinic Finder 5.5 data* folder, so nothing has to be loaded again.
+
 ## 5.5.2
 
 After a run over four cities (120 Google pages, 410 websites):

@@ -12,6 +12,9 @@ export const DIRECTORY = /^(?:jobs|careers)\.|(?:^|\.)(?:practicelink|weence|yah
 export const NOT_THEIRS = /(?:web|design|media|market|digital|agency|studio|host|seo\b|font|type(?:design|face)|software|support\.|creative|branding|practicefusion|trilogyir|patientfusion|electrodiagnostics|healthdataatlas|eclinicalworks|athena|patientpop|tebra|kareo|weebly|appliedga|tebra|experity|cortico|branchly|mahbal|ensignservices|solutionreach|officite|prosites|imatrix|doctible|yandex|impallari|privacyshield|trustarc|jamsadr|onetrust|hhs|adasitecompliance|userway|accessibe|audioeye|cbre\.|realty|management|rankhigher)/i;
 export const DESIGNER = /^impallari/i;
 export const CASH = /(?:do(?:es)? not|don['\u2019]?t|no longer|not) (?:accept|take|bill|work with) (?:any )?(?:health |medical )?insurance|insurance[\s-]free|direct primary care|membership[\s-]based|monthly membership|concierge/i;
+const SERVICES = /dent(?:al|ist\w*)|eye ?care|counsel(?:or|ing)|holistic|therapy\b/i;
+const PEDIATRIC = /pa?ediatric|pediatra|children'?s (?:clinic|medical|health)/i;
+const BOTH = /pa?ediatrics?\s*(?:-|&|and|,|\/)\s*(?:adult|internal|medicine)\b/i;
 /** Names, websites or emails the person never wants to see, from "never show.txt". Kept out of the code because they are private. */
 let never = [];
 export function setNever(lines) {
@@ -40,6 +43,23 @@ export function unsure(s) {
   return !isPrimary(s, label) && looksMedical(label, s.text ?? "");
 }
 const labelOf = (s) => `${s.maps?.name ?? ""} ${s.maps?.category ?? ""} ${s.name ?? ""} ${s.title ?? ""} ${s.host.replace(/[.-]/g, " ")}`;
+/** The few words of a page that the rules look at. Saved, so new rules can judge a site without opening it again. */
+export const evidence = (text) => [PRIMARY, CASH, /\bpatients?\b/i, /appointment/i, /clinic|doctor|physician|cita/i].map((r) => text.match(r)?.[0] ?? "").filter(Boolean).join(" . ");
+const ENOUGH = "family medicine . patient . appointment . clinic";
+const JUDGED = /^(?:Not primary care|Urgent care|Not a clinic|Doctor network \(IPA\)|Big health system or plan|Directory or job site)$/;
+/** Judges a saved site by today's rules. */
+export function refit(s) {
+  if (s.status !== "done" || s.fit && !JUDGED.test(s.fit) && !(s.words && /^Cash/.test(s.fit)))
+    return;
+  const fit = siteFit({ ...s, text: s.words ?? ENOUGH });
+  if (s.words !== undefined) {
+    s.fit = fit;
+    s.unsure = !fit && unsure({ ...s, text: s.words });
+  } else if (fit)
+    s.fit = fit;
+  else if (s.fit && (PRIMARY.test(labelOf(s)) || MEDICAL_NAME.test(labelOf(s))))
+    Object.assign(s, { status: "waiting", retried: false });
+}
 export function siteFit(s) {
   const label = labelOf(s);
   const skip = skipSite(s.host, `${s.maps?.name ?? ""} ${s.name ?? ""}`);
@@ -48,12 +68,17 @@ export function siteFit(s) {
   if (/\bIPA\b|independent (?:physicians?|practice) association/i.test(`${s.maps?.name ?? ""} ${s.name ?? ""}`) || /[a-z]{3}ipa\.[a-z]+$/i.test(s.host))
     return "Doctor network (IPA)";
   const own = `${s.maps?.name ?? ""} ${s.name ?? ""} ${s.host}`;
-  if (OTHER.test(own) && !PRIMARY.test(own) && (!s.maps?.category || !PRIMARY.test(s.maps.category) || /^internist$/i.test(s.maps.category)))
+  const names = `${own} ${s.title ?? ""} ${s.host.replace(/[.-]/g, " ")}`.replace(new RegExp(BOTH, "gi"), " ");
+  if (OTHER.test(own.replace(new RegExp(BOTH, "gi"), " ").replace(/urgent[\s-]?care/gi, " ")) && !PRIMARY.test(own) && (!s.maps?.category || !PRIMARY.test(s.maps.category) || /^internist$/i.test(s.maps.category)))
     return "Not primary care";
   const text = s.text ?? "";
   if (/urgent care/i.test(label) && !/family|primary|internal|pediatric/i.test(label))
     return "Urgent care";
-  if (NEVER.test(label) || !PRIMARY.test(label) && OTHER.test(label))
+  if (PEDIATRIC.test(names) && !PRIMARY.test(names))
+    return "Not primary care";
+  // "Primary, Dental & Women's Care" in a title is one clinic with several services, so only its name can rule it out.
+  const services = PRIMARY.test(own) && !SERVICES.test(own);
+  if (NEVER.test(services ? label.replace(new RegExp(SERVICES, "gi"), " ") : label) || !PRIMARY.test(label) && OTHER.test(label) && !BOTH.test(own))
     return "Not primary care";
   if (!isPrimary(s, label) && !looksMedical(label, text))
     return "Not primary care";

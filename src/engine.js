@@ -1,6 +1,6 @@
 import { writeFileSync, readFileSync, renameSync } from "fs";
 import { buildQuery, cleanHost, contactLinks, emailType, expandSearches, extractEmails, extractPhone, findSocial, isLoginWall, mapsUrl, needsPerson, rankEmails, readMx, searchUrl, siteName, socialEmail, socialLink, socialPages, toSite } from "./core.js";
-import { doubts, emailFit, nothingToGoOn, phoneCodes, unsure, nameWords, namedAfter, primaryListing, sameClinic, siteFit, skipSite } from "./fit.js";
+import { doubts, emailFit, evidence, refit, nothingToGoOn, phoneCodes, unsure, nameWords, namedAfter, primaryListing, sameClinic, siteFit, skipSite } from "./fit.js";
 import { Known } from "./known.js";
 import { findAddresses, locate, miles, parseCity } from "./place.js";
 
@@ -41,6 +41,21 @@ f.scrollTop=f.scrollHeight;return{url:location.href,cards,height:f.scrollHeight,
 export const READ_PAGE = `({url:location.href,title:document.title,ready:document.readyState,html:document.documentElement.outerHTML.slice(0,3000000),text:(document.body?.innerText||'').slice(0,200000)})`;
 export const READ_PROFILE = `({url:location.href,title:document.title,ready:document.readyState,text:[...document.querySelectorAll('meta[property="og:description"],meta[name="description"]')].map(m=>m.content).join(' \\n ')+' \\n '+(document.body?.innerText||'')})`;
 
+const words = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+const streetWord = (a) => String(a ?? "").toUpperCase().replace(/^\d+\s*/, "").split(/[^A-Z0-9]+/).find((w) => w.length > 2 && !/^(?:NORTH|SOUTH|EAST|WEST)$/.test(w));
+const suiteOf = (a) => String(a ?? "").match(/(?:\b(?:ste|suite|unit|rm|room)\.?\s*#?|#)\s*([a-z]?-?\d+[a-z]?)\b/i)?.[1].toLowerCase() ?? "";
+/** The record belongs to this site: the clinic's name, or the doctor's first and last name, or the last name and the same suite. */
+export function sameName(s, a, places) {
+  const mine = `${s.name} ${s.title ?? ""} ${s.maps?.name ?? ""} ${s.host.split(".")[0]}`, have = new Set(words(mine)), host = s.host.replace(/[^a-z]/gi, "").toLowerCase();
+  const has = (w) => have.has(w) || w.length > 4 && host.includes(w), first = words(a.FirstName)[0], last = words(a.LastName).at(-1);
+  if (last) {
+    const suite = suiteOf(`${a.Address} ${a.Address2 ?? ""}`);
+    return has(last) && (first?.length > 1 && has(first) || !!suite && places.some((p) => p.suite === suite));
+  }
+  const name = nameWords(a.FacilityName ?? "", s.cities?.[0]);
+  return name.length > 0 && name.some((w) => w.length > 3) && name.every(has);
+}
+
 export class Engine {
   constructor({ browser, file, log = () => {} }) {
     Object.assign(this, { browser, file, log });
@@ -67,8 +82,10 @@ export class Engine {
       this.known = new Known(o.known);
       this.form = o.form ?? null;
     } catch {}
-    for (const s of Object.values(this.sites))
+    for (const s of Object.values(this.sites)) {
       s.status = { checking: "waiting", checkingSocial: "social" }[s.status] ?? s.status;
+      refit(s);
+    }
   }
   all() {
     return Object.values(this.sites);
@@ -404,6 +421,7 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
     s.codes = phoneCodes(text);
     if (opened)
       s.why = "";
+    s.words = evidence(text);
     s.fit = siteFit({ ...s, text });
     s.unsure = !s.fit && unsure({ ...s, text });
     s.emails = await this.validate(rankEmails(found.keys(), s.host), s.host, (e) => ({ page: found.get(e), source: "Website" }));
@@ -493,6 +511,31 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
         }
       } catch (e) {
         this.log(`Medi-Cal list: ${e.message}`);
+        this.medicalFailed = true;
+      }
+    }
+    await this.markByAddress();
+  }
+  /** Many doctors share a building, so the street only counts together with the name. */
+  async markByAddress() {
+    for (const s of this.all()) {
+      if (s.plans !== undefined || !s.emails.length || s.fit || [tail(s.phone), tail(s.maps?.phone)].some((p) => this.medical[p]))
+        continue;
+      const places = (s.addresses ?? []).slice(0, 3).map((a) => ({ zip: a.zip, no: a.address?.match(/^\d+/)?.[0], street: streetWord(a.address), suite: suiteOf(a.address) })).filter((a) => /^\d{5}$/.test(a.zip) && a.no && a.street);
+      if (!places.length)
+        continue;
+      const q = new URLSearchParams({ where: places.map((a) => `(Zip LIKE '${a.zip}%' AND UPPER(Address) LIKE '${a.no} %${a.street}%')`).join(" OR "), outFields: "ManagedCarePlan,FacilityName,FirstName,LastName,Address,Address2", returnDistinctValues: "true", returnGeometry: "false", f: "json" });
+      try {
+        const j = await deps.fetch(`${STATE_LIST}?${q}`, { signal: AbortSignal.timeout(40000) }).then((r) => r.json());
+        if (j.error)
+          throw new Error(j.error.message);
+        const plans = new Set;
+        for (const { attributes: a } of j.features ?? [])
+          if (a.ManagedCarePlan && sameName(s, a, places))
+            plans.add(a.ManagedCarePlan.trim());
+        s.plans = [...plans].join("; ");
+      } catch (e) {
+        this.log(`Medi-Cal list, ${s.host}: ${e.message}`);
         this.medicalFailed = true;
       }
     }
@@ -654,7 +697,7 @@ ${(p.html.match(/tel:[^"'>]{7,24}/gi) ?? []).join(" ")}`;
         continue;
       const phones = [tail(s.phone), tail(s.maps?.phone)], offices = phones.flatMap((p) => this.offices[p] ?? []);
       const mine = [...from, ...s.cities.map(parseCity).filter(Boolean)], where = locate(s, mine, offices);
-      const plans = phones.map((p) => this.medical[p]).find(Boolean) || "", looked = phones.some((p) => p in this.medical);
+      const plans = phones.map((p) => this.medical[p]).find(Boolean) || s.plans || "", looked = s.plans !== undefined || phones.some((p) => p in this.medical);
       for (const e of s.emails) {
         let fit = s.fit || e.fit, list = "removed", why = fit;
         if (!fit && !where.socal)
